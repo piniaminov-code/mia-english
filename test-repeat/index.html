@@ -1,0 +1,49 @@
+<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>בדיקה: חוזרים אחרי המילה (גרסת ניסוי)</title>
+<style>body{font-family:system-ui,Arial;background:#EAF6FF;margin:0;padding:16px;text-align:center;color:#4A3B31}
+.card{background:#fff;border-radius:20px;padding:16px;margin:12px auto;max-width:420px;box-shadow:0 6px 18px rgba(0,0,0,.1)}
+.big{font-size:64px}.w{font-size:36px;font-weight:700}button{font-size:20px;padding:14px 22px;border-radius:14px;border:0;background:#FF8A5C;color:#fff;margin:6px}
+button:disabled{opacity:.5}#log{font-size:13px;text-align:right;direction:ltr;white-space:pre-wrap;color:#555}</style></head><body>
+<div class="card"><b>גרסת ניסוי, לא חלק מהשיעורים</b><br>ההקלטה נשארת במכשיר ולא נשלחת לשום מקום. הטלפון מוריד פעם אחת כלי זיהוי (כ־110MB).</div>
+<div class="card"><button id="load">1. טעני את כלי הזיהוי</button><div id="status">לא נטען</div></div>
+<div class="card"><div class="big" id="emo">🐶</div><div class="w" id="word">dog</div>
+<button id="rec" disabled>🎤 אמרי את המילה</button><div id="result" style="font-size:22px;min-height:60px"></div>
+<button id="next" disabled>מילה הבאה ▶</button></div>
+<div class="card" id="log"></div>
+<script type="importmap">{"imports":{"onnxruntime-web/webgpu":"./ort.webgpu.bundle.min.mjs","onnxruntime-common":"./shim_common.mjs"}}</script>
+<script type="module">
+import {pipeline, env} from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/transformers.web.min.js';
+const V='1.31.0-dev.20260914-8d85527a0', REV='51eefc0af78b103839eda9e7e4f4186acc6517fe';
+const WORDS=[['🐶','dog',['dog','dogs']],['🐱','cat',['cat','cats']],['🐦','bird',['bird','birds']],['🐠','fish',['fish']],['🐰','rabbit',['rabbit','rabbits']],
+['1️⃣','one',['one','1']],['2️⃣','two',['two','2','to','too']],['3️⃣','three',['three','3']],['4️⃣','four',['four','4','for']],['5️⃣','five',['five','5']],
+['6️⃣','six',['six','6']],['7️⃣','seven',['seven','7']],['8️⃣','eight',['eight','8','ate']],['9️⃣','nine',['nine','9']],['🔟','ten',['ten','10']],
+['🔴','red',['red']],['🔵','blue',['blue']],['🟢','green',['green']],['🟡','yellow',['yellow']]];
+const $=id=>document.getElementById(id);let i=0,asr=null;const log=m=>{$('log').textContent+=m+'\n'};
+const norm=t=>t.toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(Boolean);
+// closed-set decision: never says "wrong"
+function judge(text,target){const tk=norm(text);if(!tk.length)return{k:'silence'};
+ let run=1;for(let j=1;j<tk.length;j++){run=tk[j]===tk[j-1]?run+1:1;if(run>3)return{k:'unclear',note:'repeat loop'}}
+ if(tk.length>6)return{k:'unclear',note:'too long'};
+ if(WORDS[target][2].some(v=>tk.includes(v)))return{k:'match'};
+ const other=WORDS.findIndex((w,ix)=>ix!==target&&w[2].some(v=>tk.includes(v)));
+ return other>=0?{k:'other',w:WORDS[other][1]}:{k:'unclear'}}
+function show(){$('emo').textContent=WORDS[i][0];$('word').textContent=WORDS[i][1];$('result').textContent=''}
+$('load').onclick=async()=>{$('load').disabled=true;$('status').textContent='טוען...';
+ try{env.allowLocalModels=false;env.backends.onnx.wasm.numThreads=1;
+  env.backends.onnx.wasm.wasmPaths={mjs:'./ort-wasm-simd-threaded.jsep.mjs',wasm:'https://cdn.jsdelivr.net/npm/onnxruntime-web@'+V+'/dist/ort-wasm-simd-threaded.jsep.wasm'};
+  const t0=performance.now();asr=await pipeline('automatic-speech-recognition','onnx-community/whisper-base.en',{device:'wasm',dtype:'int8',revision:REV,
+   progress_callback:p=>{if(p.status==='progress')$('status').textContent='מוריד '+Math.round(p.progress)+'%'}});
+  $('status').textContent='מוכן';log('loaded in '+Math.round(performance.now()-t0)+' ms');$('rec').disabled=false}
+ catch(e){$('status').textContent='שגיאה בטעינה';log('LOAD ERROR '+e)}};
+async function record(ms){const s=await navigator.mediaDevices.getUserMedia({audio:true});const mr=new MediaRecorder(s);const ch=[];
+ mr.ondataavailable=e=>ch.push(e.data);const done=new Promise(r=>mr.onstop=r);mr.start();await new Promise(r=>setTimeout(r,ms));mr.stop();await done;s.getTracks().forEach(t=>t.stop());
+ const ab=await new Blob(ch).arrayBuffer();const ctx=new AudioContext({sampleRate:16000});const buf=await ctx.decodeAudioData(ab);return buf.getChannelData(0)}
+$('rec').onclick=async()=>{$('rec').disabled=true;$('result').textContent='מקשיבה... 🎧';
+ try{const a=await record(3500);$('result').textContent='חושבת...';const t0=performance.now();
+  const r=await asr(a,{do_sample:false,num_beams:1,max_new_tokens:12,return_timestamps:false});const ms=Math.round(performance.now()-t0);
+  const j=judge(r.text,i);log('target='+WORDS[i][1]+' heard="'+r.text.trim()+'" -> '+j.k+(j.note?' ('+j.note+')':'')+' '+ms+'ms');
+  $('result').textContent=j.k==='match'?'יפה מאוד! ⭐':j.k==='other'?'שמעתי "'+j.w+'". נאמר ביחד שוב: '+WORDS[i][1]:'לא שמעתי טוב. ננסה שוב ביחד: '+WORDS[i][1];
+  $('next').disabled=false}catch(e){log('ERROR '+e);$('result').textContent='לא הצלחתי להקליט'}$('rec').disabled=false};
+$('next').onclick=()=>{i=(i+1)%WORDS.length;show()};
+window.__judge=judge;window.__setTarget=k=>{i=k;show()};
+</script></body></html>
