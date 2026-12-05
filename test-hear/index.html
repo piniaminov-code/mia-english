@@ -1,0 +1,49 @@
+<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>בדיקה: מה הטלפון שומע</title>
+<style>body{font-family:system-ui,Arial;background:#EAF6FF;margin:0;padding:16px;text-align:center;color:#4A3B31}
+.card{background:#fff;border-radius:20px;padding:16px;margin:12px auto;max-width:420px;box-shadow:0 6px 18px rgba(0,0,0,.1)}
+button{font-size:20px;padding:14px 22px;border-radius:14px;border:0;background:#FF8A5C;color:#fff;margin:6px}button:disabled{opacity:.5}
+#meter{height:22px;background:#e3e8ee;border-radius:11px;overflow:hidden;margin:10px 0}#bar{height:100%;width:0;background:#2e9e4f}
+#heard{font-size:28px;font-weight:700;direction:ltr;min-height:44px;margin:8px 0}#info{font-size:14px;color:#555;direction:ltr;white-space:pre-wrap;text-align:left}#log{font-size:12px;color:#777;direction:ltr;text-align:left;white-space:pre-wrap}</style></head><body>
+<div class="card"><b>בדיקת שמיעה, לא חלק מהשיעורים</b><br>אומרים משהו באנגלית והדף מראה בדיוק מה הוא שמע. שום דבר לא נשלח, ההקלטה נשארת בטלפון. הטעינה הראשונה מורידה כלי זיהוי (כ־110MB).</div>
+<div class="card"><button id="load">1. טעינת כלי הזיהוי</button><div id="status">לא נטען</div></div>
+<div class="card"><button id="rec" disabled>🎤 2. התחל להקליט</button><div id="meter"><div id="bar"></div></div><div id="state">אחרי הטעינה לוחצים, מדברים, ולוחצים שוב לעצור (עד 15 שניות)</div>
+<div id="heard"></div><div id="info"></div><audio id="play" controls style="width:100%;margin-top:8px;display:none"></audio></div>
+<div class="card" id="log"></div>
+<script type="importmap">{"imports":{"onnxruntime-web/webgpu":"./ort.webgpu.bundle.min.mjs","onnxruntime-common":"./shim_common.mjs"}}</script>
+<script type="module">
+import {pipeline, env} from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/transformers.web.min.js';
+const V='1.31.0-dev.20260914-8d85527a0', REV='51eefc0af78b103839eda9e7e4f4186acc6517fe';
+const $=id=>document.getElementById(id);const log=m=>{$('log').textContent+=m+'\n'};let asr=null,busy=false,cur=null;
+const AC=window.AudioContext||window.webkitAudioContext;
+$('load').onclick=async()=>{$('load').disabled=true;$('status').textContent='טוען...';
+ try{env.allowLocalModels=false;env.backends.onnx.wasm.numThreads=1;
+  env.backends.onnx.wasm.wasmPaths={mjs:'./ort-wasm-simd-threaded.jsep.mjs',wasm:'https://cdn.jsdelivr.net/npm/onnxruntime-web@'+V+'/dist/ort-wasm-simd-threaded.jsep.wasm'};
+  const t0=performance.now();asr=await pipeline('automatic-speech-recognition','onnx-community/whisper-base.en',{device:'wasm',dtype:'int8',revision:REV,
+   progress_callback:p=>{if(p.status==='progress')$('status').textContent='מוריד '+Math.round(p.progress)+'%'}});
+  $('status').textContent='מוכן';log('loaded in '+Math.round(performance.now()-t0)+' ms');$('rec').disabled=false}
+ catch(e){$('status').textContent='שגיאה בטעינה';log('LOAD ERROR '+e)}};
+async function to16k(blob){const ab=await blob.arrayBuffer();const ctx=new AC();const buf=await new Promise((ok,no)=>{const p=ctx.decodeAudioData(ab,ok,no);if(p&&p.catch)p.catch(no)});
+ const n=Math.ceil(buf.duration*16000);const off=new (window.OfflineAudioContext||window.webkitOfflineAudioContext)(1,n,16000);const s=off.createBufferSource();s.buffer=buf;s.connect(off.destination);s.start();
+ const r=await new Promise((ok,no)=>{const p=off.startRendering();if(p&&p.then)p.then(ok,no);else off.oncomplete=e=>ok(e.renderedBuffer)});ctx.close&&ctx.close();return {d:r.getChannelData(0),src:buf.sampleRate,dur:buf.duration}}
+function start(){return navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:false,autoGainControl:true}}).then(s=>{
+ const ctx=new AC();const an=ctx.createAnalyser();an.fftSize=1024;ctx.createMediaStreamSource(s).connect(an);const data=new Uint8Array(an.fftSize);
+ const mr=new MediaRecorder(s);const ch=[];mr.ondataavailable=e=>{if(e.data&&e.data.size)ch.push(e.data)};
+ let live=0,maxlive=0;const tick=()=>{an.getByteTimeDomainData(data);let pk=0;for(const v of data)pk=Math.max(pk,Math.abs(v-128)/128);maxlive=Math.max(maxlive,pk);$('bar').style.width=Math.min(100,pk*250)+'%';live=requestAnimationFrame(tick)};tick();
+ mr.start(250);return {s,mr,ch,ctx,stop:()=>{cancelAnimationFrame(live);return new Promise(r=>{mr.onstop=r;mr.stop()}).then(()=>{s.getTracks().forEach(t=>t.stop());ctx.close&&ctx.close();$('bar').style.width='0';return {ch,mime:mr.mimeType,maxlive}})}}})}
+let timer=null;
+async function finish(){clearTimeout(timer);const r=cur;cur=null;$('rec').disabled=true;$('state').textContent='חושב...';
+ try{const o=await r.stop();const blob=new Blob(o.ch,{type:o.mime||'audio/mp4'});const au=$('play');au.src=URL.createObjectURL(blob);au.style.display='block';
+  const {d,src,dur}=await to16k(blob);let pk=0,sq=0;for(let k=0;k<d.length;k++){const v=Math.abs(d[k]);if(v>pk)pk=v;sq+=d[k]*d[k]}const rms=Math.sqrt(sq/Math.max(1,d.length));
+  if(pk>0.005&&pk<0.7){const g=Math.min(0.9/pk,15);for(let k=0;k<d.length;k++)d[k]*=g}
+  const t0=performance.now();const out=await asr(d,{do_sample:false,num_beams:1,max_new_tokens:64,return_timestamps:false});
+  $('heard').textContent=out.text.trim()||'(לא נשמע כלום)';
+  $('info').textContent='format: '+(o.mime||'?')+' | length '+dur.toFixed(1)+'s | decoded at '+src+' Hz\nmic level: peak '+pk.toFixed(3)+' rms '+rms.toFixed(4)+' | live peak '+o.maxlive.toFixed(2)+'\nthinking '+Math.round(performance.now()-t0)+' ms'+(pk<0.01?'\nLOW LEVEL: mic barely picked anything up':'');
+  $('state').textContent='אפשר שוב';log('heard="'+out.text.trim()+'" peak='+pk.toFixed(3)+' rms='+rms.toFixed(4)+' mime='+o.mime)}
+ catch(e){log('ERROR '+e);$('heard').textContent='שגיאה';$('state').textContent=String(e)}
+ $('rec').textContent='🎤 הקלטה חדשה';$('rec').disabled=false;busy=false}
+$('rec').onclick=async()=>{if(cur){finish();return}
+ try{$('heard').textContent='';$('info').textContent='';cur=await start();$('rec').textContent='⏹ עצור';$('state').textContent='מקליטה... דברו עכשיו';timer=setTimeout(finish,15000)}
+ catch(e){cur=null;log('MIC ERROR '+e);$('state').textContent='אין גישה למיקרופון: '+e}};
+window.__ready=()=>!$('rec').disabled;
+</script></body></html>
