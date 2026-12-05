@@ -47,7 +47,7 @@ $('load').onclick=async()=>{$('load').disabled=true;$('status').textContent='ט�
  catch(e){$('status').textContent='שגיאה בטעינה';log('LOAD ERROR '+e)}};
 async function record(ms){const s=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:false,autoGainControl:true,channelCount:1}});const mr=new MediaRecorder(s);const ch=[];
  mr.ondataavailable=e=>ch.push(e.data);const done=new Promise(r=>mr.onstop=r);mr.start();await new Promise(r=>setTimeout(r,ms));mr.stop();await done;s.getTracks().forEach(t=>t.stop());
- const ab=await new Blob(ch).arrayBuffer();const ctx=new AudioContext({sampleRate:16000});const buf=await ctx.decodeAudioData(ab);const d=buf.getChannelData(0);let pk=0,sq=0;for(let k=0;k<d.length;k++){const v=Math.abs(d[k]);if(v>pk)pk=v;sq+=d[k]*d[k]}
+ const ab=await new Blob(ch).arrayBuffer();const ctx=new AudioContext({sampleRate:16000});let buf;try{buf=await ctx.decodeAudioData(ab)}finally{ctx.close&&ctx.close()}const d=buf.getChannelData(0);let pk=0,sq=0;for(let k=0;k<d.length;k++){const v=Math.abs(d[k]);if(v>pk)pk=v;sq+=d[k]*d[k]}
  const rms=Math.sqrt(sq/Math.max(1,d.length));window.__lvl={pk,rms};log('level peak='+pk.toFixed(3)+' rms='+rms.toFixed(4));
  if(pk>0.01&&pk<0.7){const g=Math.min(0.9/pk,15);for(let k=0;k<d.length;k++)d[k]*=g;log('gain x'+g.toFixed(1))}return d}
 $('say').onclick=async()=>{$('say').disabled=true;await say(WORDS[i][1]);$('say').disabled=false};
