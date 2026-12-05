@@ -23,9 +23,9 @@ $('load').onclick=async()=>{$('load').disabled=true;$('status').textContent='ט�
    progress_callback:p=>{if(p.status==='progress')$('status').textContent='מוריד '+Math.round(p.progress)+'%'}});
   $('status').textContent='מוכן';log('loaded in '+Math.round(performance.now()-t0)+' ms');$('rec').disabled=false}
  catch(e){$('status').textContent='שגיאה בטעינה';log('LOAD ERROR '+e)}};
-async function to16k(blob){const ab=await blob.arrayBuffer();const ctx=new AC();const buf=await new Promise((ok,no)=>{const p=ctx.decodeAudioData(ab,ok,no);if(p&&p.catch)p.catch(no)});
+async function to16k(blob){const ab=await blob.arrayBuffer();const ctx=new AC();let buf;try{buf=await new Promise((ok,no)=>{const p=ctx.decodeAudioData(ab,ok,no);if(p&&p.catch)p.catch(no)})}finally{ctx.close&&ctx.close()}
  const n=Math.ceil(buf.duration*16000);const off=new (window.OfflineAudioContext||window.webkitOfflineAudioContext)(1,n,16000);const s=off.createBufferSource();s.buffer=buf;s.connect(off.destination);s.start();
- const r=await new Promise((ok,no)=>{const p=off.startRendering();if(p&&p.then)p.then(ok,no);else off.oncomplete=e=>ok(e.renderedBuffer)});ctx.close&&ctx.close();return {d:r.getChannelData(0),src:buf.sampleRate,dur:buf.duration}}
+ const r=await new Promise((ok,no)=>{const p=off.startRendering();if(p&&p.then)p.then(ok,no);else off.oncomplete=e=>ok(e.renderedBuffer)});return {d:r.getChannelData(0),src:buf.sampleRate,dur:buf.duration}}
 function start(){return navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:false,autoGainControl:true}}).then(s=>{
  const ctx=new AC();const an=ctx.createAnalyser();an.fftSize=1024;ctx.createMediaStreamSource(s).connect(an);const data=new Uint8Array(an.fftSize);
  const mr=new MediaRecorder(s);const ch=[];mr.ondataavailable=e=>{if(e.data&&e.data.size)ch.push(e.data)};
