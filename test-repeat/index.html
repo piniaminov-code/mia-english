@@ -7,9 +7,10 @@ button:disabled{opacity:.5}#log{font-size:13px;text-align:right;direction:ltr;wh
 <div class="card"><b>גרסת ניסוי, לא חלק מהשיעורים</b><br>ההקלטה נשארת במכשיר ולא נשלחת לשום מקום. הטלפון מוריד פעם אחת כלי זיהוי (כ־110MB).</div>
 <div class="card"><button id="load">1. טעני את כלי הזיהוי</button><div id="status">לא נטען</div></div>
 <div class="card"><div class="big" id="emo">🐶</div><div class="w" id="word">dog</div>
-<button id="rec" disabled>🎤 אמרי את המילה</button><div id="result" style="font-size:22px;min-height:60px"></div>
+<button id="say" disabled>🔊 שמעי את המילה</button> <button id="rec" disabled>🎤 עכשיו את: אמרי את המילה</button><div id="mark" style="font-size:96px;line-height:110px;min-height:110px"></div><div id="result" style="font-size:22px;min-height:60px"></div>
 <button id="next" disabled>מילה הבאה ▶</button></div>
 <div class="card" id="log"></div>
+<script src="word-audio.js"></script>
 <script type="importmap">{"imports":{"onnxruntime-web/webgpu":"./ort.webgpu.bundle.min.mjs","onnxruntime-common":"./shim_common.mjs"}}</script>
 <script type="module">
 import {pipeline, env} from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/transformers.web.min.js';
@@ -27,23 +28,29 @@ function judge(text,target){const tk=norm(text);if(!tk.length)return{k:'silence'
  if(WORDS[target][2].some(v=>tk.includes(v)))return{k:'match'};
  const other=WORDS.findIndex((w,ix)=>ix!==target&&w[2].some(v=>tk.includes(v)));
  return other>=0?{k:'other',w:WORDS[other][1]}:{k:'unclear'}}
-function show(){$('emo').textContent=WORDS[i][0];$('word').textContent=WORDS[i][1];$('result').textContent=''}
+const urls={};function say(w){return new Promise(res=>{const b=window.WORDAUDIO&&window.WORDAUDIO[w];if(!b){res(false);return}
+ if(!urls[w]){const bin=atob(b),u8=new Uint8Array(bin.length);for(let k=0;k<bin.length;k++)u8[k]=bin.charCodeAt(k);urls[w]=URL.createObjectURL(new Blob([u8],{type:'audio/mpeg'}))}
+ const a=new Audio(urls[w]);a.onended=()=>res(true);a.onerror=()=>res(false);a.play().catch(()=>res(false))})}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function mark(k){const m=$('mark');const c=k==='match'?['#2e9e4f','✓']:k==='other'?['#d9363e','✗']:(k==='unclear'||k==='silence')?['#9aa0a6','?']:null;if(!c){m.textContent='';m.style.cssText='';return}m.textContent=c[1];m.style.cssText='width:110px;height:110px;line-height:110px;border-radius:55px;margin:8px auto;text-align:center;font-size:80px;font-weight:bold;color:#fff;background:'+c[0];}
+function show(){$('emo').textContent=WORDS[i][0];$('word').textContent=WORDS[i][1];$('result').textContent='';mark('')}
 $('load').onclick=async()=>{$('load').disabled=true;$('status').textContent='טוען...';
  try{env.allowLocalModels=false;env.backends.onnx.wasm.numThreads=1;
   env.backends.onnx.wasm.wasmPaths={mjs:'./ort-wasm-simd-threaded.jsep.mjs',wasm:'https://cdn.jsdelivr.net/npm/onnxruntime-web@'+V+'/dist/ort-wasm-simd-threaded.jsep.wasm'};
   const t0=performance.now();asr=await pipeline('automatic-speech-recognition','onnx-community/whisper-base.en',{device:'wasm',dtype:'int8',revision:REV,
    progress_callback:p=>{if(p.status==='progress')$('status').textContent='מוריד '+Math.round(p.progress)+'%'}});
-  $('status').textContent='מוכן';log('loaded in '+Math.round(performance.now()-t0)+' ms');$('rec').disabled=false}
+  $('status').textContent='מוכן';log('loaded in '+Math.round(performance.now()-t0)+' ms');$('rec').disabled=false;$('say').disabled=false}
  catch(e){$('status').textContent='שגיאה בטעינה';log('LOAD ERROR '+e)}};
 async function record(ms){const s=await navigator.mediaDevices.getUserMedia({audio:true});const mr=new MediaRecorder(s);const ch=[];
  mr.ondataavailable=e=>ch.push(e.data);const done=new Promise(r=>mr.onstop=r);mr.start();await new Promise(r=>setTimeout(r,ms));mr.stop();await done;s.getTracks().forEach(t=>t.stop());
  const ab=await new Blob(ch).arrayBuffer();const ctx=new AudioContext({sampleRate:16000});const buf=await ctx.decodeAudioData(ab);return buf.getChannelData(0)}
-$('rec').onclick=async()=>{$('rec').disabled=true;$('result').textContent='מקשיבה... 🎧';
- try{const a=await record(3500);$('result').textContent='חושבת...';const t0=performance.now();
+$('say').onclick=async()=>{$('say').disabled=true;await say(WORDS[i][1]);$('say').disabled=false};
+$('rec').onclick=async()=>{$('rec').disabled=true;$('say').disabled=true;mark('');$('result').textContent='שמעי... 🔊';
+ try{const heard=await say(WORDS[i][1]);if(!heard)log('no clip for '+WORDS[i][1]);await sleep(500);$('result').textContent='מקשיבה... 🎧';const a=await record(3500);$('result').textContent='חושבת...';const t0=performance.now();
   const r=await asr(a,{do_sample:false,num_beams:1,max_new_tokens:12,return_timestamps:false});const ms=Math.round(performance.now()-t0);
-  const j=judge(r.text,i);log('target='+WORDS[i][1]+' heard="'+r.text.trim()+'" -> '+j.k+(j.note?' ('+j.note+')':'')+' '+ms+'ms');
+  const j=judge(r.text,i);mark(j.k);log('target='+WORDS[i][1]+' heard="'+r.text.trim()+'" -> '+j.k+(j.note?' ('+j.note+')':'')+' '+ms+'ms');
   $('result').textContent=j.k==='match'?'יפה מאוד! ⭐':j.k==='other'?'שמעתי "'+j.w+'". נאמר ביחד שוב: '+WORDS[i][1]:'לא שמעתי טוב. ננסה שוב ביחד: '+WORDS[i][1];
-  $('next').disabled=false}catch(e){log('ERROR '+e);$('result').textContent='לא הצלחתי להקליט'}$('rec').disabled=false};
+  $('next').disabled=false}catch(e){log('ERROR '+e);$('result').textContent='לא הצלחתי להקליט';try{mark('unclear')}catch(_){}}$('rec').disabled=false;$('say').disabled=false};
 $('next').onclick=()=>{i=(i+1)%WORDS.length;show()};
-window.__judge=judge;window.__setTarget=k=>{i=k;show()};
+window.__judge=judge;window.__say=say;window.__setTarget=k=>{i=k;show()};
 </script></body></html>
