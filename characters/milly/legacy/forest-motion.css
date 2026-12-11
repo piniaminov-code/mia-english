@@ -1,0 +1,18 @@
+/* Original forest guide rules; mount SVG inside an element with class guide. */
+.guide .eyes{transform-box:fill-box;transform-origin:50% 50%;animation:blink 4.6s infinite}
+.guide .mouthg{transform-box:fill-box;transform-origin:50% 0}
+.guide .mouth,.guide .tongue{transform-box:fill-box;transform-origin:50% 0;transform:scaleY(0)}
+.guide.talking .mouth,.guide.talking .tongue{animation:yap .26s ease-in-out infinite alternate}
+.guide .tail{transform-box:fill-box;transform-origin:0% 100%;animation:wag 1.6s ease-in-out infinite}
+.guide.happy svg,.guide.happy.talking svg{animation:jump .55s ease-out 2}
+.guide.happy .mouth,.guide.happy .tongue{transform:scaleY(1);animation:none}
+.guide.happy .tail{animation:wag .25s ease-in-out infinite}
+.guide.tilt svg,.guide.tilt.talking svg{animation:tilt 1.4s ease-in-out}
+@keyframes blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.08)}}
+@keyframes yap{from{transform:scaleY(.15)}to{transform:scaleY(1)}}
+@keyframes wag{0%,100%{transform:rotate(-10deg)}50%{transform:rotate(14deg)}}
+@keyframes jump{0%,100%{transform:translateY(0) scale(1,1)}30%{transform:translateY(-22px) scale(.97,1.05)}60%{transform:translateY(0) scale(1.05,.95)}}
+@keyframes tilt{0%,100%{transform:rotate(0)}25%,70%{transform:rotate(-9deg) translateX(-3px)}}
+.guide.walk{animation:stroll 3s ease-in-out;z-index:5}
+.guide.walk svg{animation:waddle .38s ease-in-out infinite}
+@keyframes waddle{0%,100%{transform:rotate(-2.5deg) translateY(0)}50%{transform:rotate(2.5deg) translateY(-3px)}}
