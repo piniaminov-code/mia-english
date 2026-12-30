@@ -115,20 +115,22 @@ const HerTurn = (() => {
     document.body.classList.add("recording");
     rec.start();
     const start = performance.now();
-    let voiceAt = 0;
+    let voiceAt = 0, cut = false;
     for (;;) {
       await sleep(40);
       meter.getFloatTimeDomainData(wave);
       const level = Math.sqrt(wave.reduce((sum, v) => sum + v * v, 0) / wave.length), now = performance.now();
       btn.style.setProperty("--level", Math.min(1, level * 9).toFixed(2));
       if (level > VOICE) voiceAt = now;
-      if (now - start > LONGEST || (voiceAt && now - voiceAt > QUIET) || document.hidden || !alive(s)) break;
+      cut = document.hidden || !alive(s); // the screen went off, or she left the lesson
+      if (cut || now - start > LONGEST || (voiceAt && now - voiceAt > QUIET)) break;
     }
     from.disconnect();
     rec.stop();
     await stopped;
+    if (cut) return null; // a recording that was cut may not open, and that does not mean that this device cannot record
     const bytes = await new Blob(chunks, { type: rec.mimeType }).arrayBuffer();
-    const sound = await new Promise((res, rej) => { ctx.decodeAudioData(bytes, res, rej); });
+    const sound = await new Promise((res, rej) => { const p = ctx.decodeAudioData(bytes, res, rej); if (p) p.catch(rej); });
     const data = sound.getChannelData(0), step = Math.round(sound.sampleRate / 100);
     let peak = 0;
     for (const v of data) if (Math.abs(v) > peak) peak = Math.abs(v);
