@@ -79,7 +79,7 @@ const LESSONS = {
   games:["tap", "count"],
   finale2key:"he/l12finale2",
   finale2:"וואו מִיָּה! את יודעת לספור עד חמש עשרה באנגלית!",
-  words:[{"en": "eleven", "he": "אחת עשרה", "heThis": "זו אחת עשרה", "emo": "1️⃣1️⃣", "color": "#4D96FF"}, {"en": "twelve", "he": "שתים עשרה", "heThis": "זו שתים עשרה", "emo": "1️⃣2️⃣", "color": "#3DBEA8"}, {"en": "thirteen", "he": "שלוש עשרה", "heThis": "זו שלוש עשרה", "emo": "1️⃣3️⃣", "color": "#FFA45C"}, {"en": "fourteen", "he": "ארבע עשרה", "heThis": "זו ארבע עשרה", "emo": "1️⃣4️⃣", "color": "#FF8FB1"}, {"en": "fifteen", "he": "חמש עשרה", "heThis": "זו חמש עשרה", "emo": "1️⃣5️⃣", "color": "#9B7EDE"}],
+  words:[{"en": "eleven", "he": "אחת עשרה", "heThis": "זו אחת עשרה", "emo": "11", "color": "#4D96FF"}, {"en": "twelve", "he": "שתים עשרה", "heThis": "זו שתים עשרה", "emo": "12", "color": "#3DBEA8"}, {"en": "thirteen", "he": "שלוש עשרה", "heThis": "זו שלוש עשרה", "emo": "13", "color": "#FFA45C"}, {"en": "fourteen", "he": "ארבע עשרה", "heThis": "זו ארבע עשרה", "emo": "14", "color": "#FF8FB1"}, {"en": "fifteen", "he": "חמש עשרה", "heThis": "זו חמש עשרה", "emo": "15", "color": "#9B7EDE"}],
   moves:[{"key": "he/l12move1", "t": "קומי קומי! תקפצי אחת עשרה פעמים ונספרי איתי!", "html": "קופצים 11 פעמים! 🐇"},
          {"key": "he/l12move2", "t": "קומי קומי! תמחאי כף חמש עשרה פעמים!", "html": "מוחאים כף 15 פעמים! 👏"}]},
 13:{id:13,
@@ -90,7 +90,7 @@ const LESSONS = {
   games:["tap", "count"],
   finale2key:"he/l13finale2",
   finale2:"מִיָּה, את יודעת לספור עד עשרים באנגלית! זה מדהים!",
-  words:[{"en": "sixteen", "he": "שש עשרה", "heThis": "זו שש עשרה", "emo": "1️⃣6️⃣", "color": "#4D96FF"}, {"en": "seventeen", "he": "שבע עשרה", "heThis": "זו שבע עשרה", "emo": "1️⃣7️⃣", "color": "#3DBEA8"}, {"en": "eighteen", "he": "שמונה עשרה", "heThis": "זו שמונה עשרה", "emo": "1️⃣8️⃣", "color": "#FFA45C"}, {"en": "nineteen", "he": "תשע עשרה", "heThis": "זו תשע עשרה", "emo": "1️⃣9️⃣", "color": "#FF8FB1"}, {"en": "twenty", "he": "עשרים", "heThis": "אלו עשרים", "emo": "2️⃣0️⃣", "color": "#9B7EDE"}],
+  words:[{"en": "sixteen", "he": "שש עשרה", "heThis": "זו שש עשרה", "emo": "16", "color": "#4D96FF"}, {"en": "seventeen", "he": "שבע עשרה", "heThis": "זו שבע עשרה", "emo": "17", "color": "#3DBEA8"}, {"en": "eighteen", "he": "שמונה עשרה", "heThis": "זו שמונה עשרה", "emo": "18", "color": "#FFA45C"}, {"en": "nineteen", "he": "תשע עשרה", "heThis": "זו תשע עשרה", "emo": "19", "color": "#FF8FB1"}, {"en": "twenty", "he": "עשרים", "heThis": "אלו עשרים", "emo": "20", "color": "#9B7EDE"}],
   moves:[{"key": "he/l13move1", "t": "קומי קומי! תסתובבי עשרים פעמים! לא לא - צחוק! תסתובבי שתי פעמים ותצחקי!", "html": "מסתובבים וצוחקים! 😄"},
          {"key": "he/l13move2", "t": "קומי קומי! תגעי באצבעות הרגליים עשרים פעמים! נו - כמה שאת מצליחה!", "html": "נוגעים באצבעות! 🦶"}]}
 };

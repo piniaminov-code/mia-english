@@ -171,6 +171,7 @@
 <script src="audio4.js?v=fem1"></script>
 <script src="audio5.js?v=fem1"></script>
 <script src="milli1.js?v=fem1"></script>
+<script src="practice.js?v=1"></script>
 <script>
 "use strict";
 const MIA = "מִיָּה";
@@ -475,7 +476,7 @@ function startScreen() {
       <div class="navrow"><a class="navlink" href="lessons.html">🏠 כל השיעורים</a> <a class="navlink" href="lesson2.html">🎨 שיעור 2: צבעים</a> <a class="navlink" href="lesson3.html">🔢 שיעור 3: מספרים</a></div>
       <details class="parent">
         <summary>להורים 💛</summary>
-        <p>שיעור של רבע שעה עם מורה מדברת: מיה שומעת, חוזרת בקול ועונה בלחיצות - בלי קריאה ובלי הקלדה. מומלץ לשבת לידה בפעמים הראשונות, ובסוף לתת לה לספר מה למדה.</p>
+        <p>שיעור של רבע שעה עם מורה מדברת: מיה שומעת, חוזרת בקול ועונה בלחיצות - בלי קריאה ובלי הקלדה. אחרי "עכשיו תורך" אפשר ללחוץ על המיקרופון, להקליט ולשמוע. בפעם הראשונה הטאבלט יבקש אישור. ההקלטה לא נשמרת ולא נשלחת לשום מקום. מומלץ לשבת לידה בפעמים הראשונות, ובסוף לתת לה לספר מה למדה.</p>
       </details>
     </div>`;
   document.getElementById("startBtn").addEventListener("click", () => { Sfx.tap(); Speech.unlock(); Player.unlock(); intro(); });
@@ -486,6 +487,7 @@ async function intro() {
   setSeg("seg-learn");
   repeatBtn.style.visibility = "visible";
   stage.innerHTML = "";
+  Missed.clear();
   await speakLines([
     { key: "he/intro1", t: "היי " + MIA + "! שמחה לראות אותך!", lang: "he", html: "היי " + MIA + "! 👋", pauseAfter: 300 },
     { key: "he/intro2", t: "אני לילי הינשוף, והיום נלמד חיות באנגלית!", lang: "he", html: "היום לומדים: חיות! 🐶🐱🐦", pauseAfter: 500 },
@@ -499,11 +501,11 @@ async function teachWord(i, s) {
   if (!alive(s)) return;
   if (i >= ANIMALS.length) return game1Intro(s);
   const a = ANIMALS[i];
-  stage.innerHTML = `
+  stage.innerHTML = HerTurn.card(`
     <div class="bigcard" id="bigcard" style="border-color:${a.color}">
       <div class="emo">${a.emo}</div>
       <div class="word">${a.en}</div>
-    </div>
+    </div>`) + `
     <div class="hint">לחצי על התמונה כדי לשמוע שוב 🔊</div>`;
   const card = document.getElementById("bigcard");
   card.addEventListener("click", () => {
@@ -519,7 +521,7 @@ async function teachWord(i, s) {
     { key: "en_slow/" + a.en, t: a.en, lang: "en", html: '<span class="en">' + a.en + '</span> 📢' }
   ], s);
   if (!alive(s)) return;
-  await sleep(2400);
+  await HerTurn.offer(a.en, s);
   if (!alive(s)) return;
   owl.classList.add("talking");
   await sayLine(PRAISES[Math.floor(Math.random() * PRAISES.length)]);
@@ -560,8 +562,11 @@ async function game1Outro(s) {
     { key: "he/g2intro", t: "כל הכבוד! עכשיו משחק אחרון, בלי רמזים! אני אומרת מילה, ותמצאי את החיה!", lang: "he", html: "משחק אחרון: בלי רמזים! 👂" }
   ], s);
   if (!alive(s)) return;
-  gameRound(s, 2, shuffle(ANIMALS), recap);
+  gameRound(s, 2, shuffle(ANIMALS), lastChance);
 }
+
+/* the words that were missed in the games, once more, and then the recap */
+const lastChance = s => Missed.again(ANIMALS, s, list => gameRound(s, 1, list, recap), recap);
 
 function gameRound(s, gameNo, order, doneCb) {
   setSeg(gameNo === 1 ? "seg-g1" : "seg-g2");
@@ -605,6 +610,7 @@ function gameRound(s, gameNo, order, doneCb) {
           play();
         } else {
           locked = true;
+          Missed.note(target.en);
           el.classList.add("wrong");
           Sfx.wrong();
           stage.querySelector(".optgrid").classList.add("shake");

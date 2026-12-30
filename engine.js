@@ -195,6 +195,8 @@ const Sfx = (() => {
 
 /* ---------- lesson data ---------- */
 const WORDS = LESSON.words;
+/* a word's picture: an emoji, or a plain number in the number lessons (11 to 20) */
+const pic = o => `<div class="emo${/^\d+$/.test(o.emo) ? " num" : ""}">${o.emo}</div>`;
 const PRAISES = [
   { key: "he/praise1", t: "כל הכבוד " + MIA + "!", lang: "he" },
   { key: "he/praise2", t: "מעולה!", lang: "he" },
@@ -291,7 +293,7 @@ function startScreen() {
       <div class="navrow"><a class="navlink" href="lessons.html">🏠 כל השיעורים</a></div>
       <details class="parent">
         <summary>להורים 💛</summary>
-        <p>שיעור קצר עם מורה מדברת: מיה שומעת, חוזרת בקול ועונה בלחיצות - בלי קריאה ובלי הקלדה. מומלץ לשבת לידה בפעמים הראשונות, ובסוף לתת לה לספר מה למדה.</p>
+        <p>שיעור קצר עם מורה מדברת: מיה שומעת, חוזרת בקול ועונה בלחיצות - בלי קריאה ובלי הקלדה. אחרי "עכשיו תורך" אפשר ללחוץ על המיקרופון, להקליט ולשמוע. בפעם הראשונה הטאבלט יבקש אישור. ההקלטה לא נשמרת ולא נשלחת לשום מקום. מומלץ לשבת לידה בפעמים הראשונות, ובסוף לתת לה לספר מה למדה.</p>
       </details>
     </div>`;
   document.getElementById("startBtn").addEventListener("click", () => { Sfx.tap(); Speech.unlock(); Player.unlock(); intro(); });
@@ -302,6 +304,7 @@ async function intro() {
   setSeg("seg-learn");
   repeatBtn.style.visibility = "visible";
   stage.innerHTML = "";
+  Missed.clear();
   await speakLines([
     { key: "he/intro1", t: "היי " + MIA + "! שמחה לראות אותך שוב!", lang: "he", html: "היי " + MIA + "! 👋", pauseAfter: 300 },
     { key: LESSON.intro2key, t: LESSON.intro2, lang: "he", html: "היום לומדים: " + LESSON.topic + "! " + LESSON.emoji, pauseAfter: 500 },
@@ -315,11 +318,11 @@ async function teachWord(i, s) {
   if (!alive(s)) return;
   if (i >= WORDS.length) return game1Intro(s);
   const a = WORDS[i];
-  stage.innerHTML = `
+  stage.innerHTML = HerTurn.card(`
     <div class="bigcard" id="bigcard" style="border-color:${a.color}">
-      <div class="emo">${a.emo}</div>
+      ${pic(a)}
       <div class="word">${a.en}</div>
-    </div>
+    </div>`) + `
     <div class="hint">לחצי על התמונה כדי לשמוע שוב 🔊</div>`;
   const card = document.getElementById("bigcard");
   card.addEventListener("click", () => {
@@ -335,7 +338,7 @@ async function teachWord(i, s) {
     { key: "en_slow/" + a.en, t: a.en, lang: "en", html: '<span class="en">' + a.en + '</span> 📢' }
   ], s);
   if (!alive(s)) return;
-  await sleep(2400);
+  await HerTurn.offer(a.en, s);
   if (!alive(s)) return;
   owl.classList.add("talking");
   await sayLine(PRAISES[Math.floor(Math.random() * PRAISES.length)]);
@@ -383,13 +386,16 @@ async function game2Intro(s) {
   setSeg("seg-g2");
   await speakLines([{ key: ic.key, t: ic.t, lang: "he", html: ic.html }], s);
   if (!alive(s)) return;
-  if (g2 === "tap") tapGame(s, false, shuffle(WORDS), recap);
-  else if (g2 === "catch") catchGame(s, shuffle(WORDS), recap);
-  else if (g2 === "memory") memoryGame(s, recap);
-  else if (g2 === "odd") oddGame(s, recap);
-  else if (g2 === "count") countGame(s, shuffle(WORDS), recap);
-  else if (g2 === "sentence") sentenceGame(s, shuffle(WORDS), recap);
+  if (g2 === "tap") tapGame(s, false, shuffle(WORDS), lastChance);
+  else if (g2 === "catch") catchGame(s, shuffle(WORDS), lastChance);
+  else if (g2 === "memory") memoryGame(s, lastChance);
+  else if (g2 === "odd") oddGame(s, lastChance);
+  else if (g2 === "count") countGame(s, shuffle(WORDS), lastChance);
+  else if (g2 === "sentence") sentenceGame(s, shuffle(WORDS), lastChance);
 }
+
+/* the words that were missed in the games, once more, and then the recap */
+const lastChance = s => Missed.again(WORDS, s, list => tapGame(s, true, list, recap), recap);
 
 /* ---------- game 1: listen and tap (with Hebrew prompt), or without hint ---------- */
 function tapGame(s, withPrompt, order, doneCb) {
@@ -400,7 +406,7 @@ function tapGame(s, withPrompt, order, doneCb) {
     const target = order[round];
     const opts = optionsRow(target, 3);
     stage.innerHTML = `<div class="optgrid">${opts.map(o =>
-      `<div class="opt" data-en="${o.en}" style="border-color:${o.color}33"><div class="emo">${o.emo}</div></div>`).join("")}</div>
+      `<div class="opt" data-en="${o.en}" style="border-color:${o.color}33">${pic(o)}</div>`).join("")}</div>
       <div class="hint">${withPrompt ? "איפה ה..." : "מה שמעת?"} 🔊 לחצי עליי לשמוע שוב</div>`;
     await sleep(500);
     if (!alive(s)) return;
@@ -433,6 +439,7 @@ function tapGame(s, withPrompt, order, doneCb) {
           play();
         } else {
           locked = true;
+          Missed.note(target.en);
           el.classList.add("wrong");
           Sfx.wrong();
           stage.querySelector(".optgrid")?.classList.add("shake");
@@ -504,6 +511,7 @@ function catchGame(s, order, doneCb) {
           play();
         } else {
           locked = true;
+          Missed.note(target.en);
           el.classList.add("wrongPick");
           Sfx.wrong();
           await speakLines([{ key: "he/wrong", t: "אופסי, זה לא זה. נסי שוב!", lang: "he", html: "אופסי, נסי שוב! 💪" }], s);
@@ -643,6 +651,7 @@ function countGame(s, order, doneCb) {
           play();
         } else {
           locked = true;
+          if (numberStart) Missed.note(word.en);
           el.classList.add("wrong");
           Sfx.wrong();
           stage.querySelector(".countgrid")?.classList.add("shake");
@@ -669,7 +678,7 @@ function sentenceGame(s, order, doneCb) {
     const opts = optionsRow(target, 3);
     stage.innerHTML = `<div class="sentCard" dir="ltr">I see a <span class="en">${target.en}</span> ${target.emo}</div>
       <div class="optgrid">${opts.map(o =>
-      `<div class="opt" data-en="${o.en}" style="border-color:${o.color}33"><div class="emo">${o.emo}</div></div>`).join("")}</div>
+      `<div class="opt" data-en="${o.en}" style="border-color:${o.color}33">${pic(o)}</div>`).join("")}</div>
       <div class="hint">👂 הקשיבי למשפט ומצאי את התמונה</div>`;
     await sleep(500);
     if (!alive(s)) return;
@@ -694,6 +703,7 @@ function sentenceGame(s, order, doneCb) {
           play();
         } else {
           locked = true;
+          Missed.note(target.en);
           el.classList.add("wrong");
           Sfx.wrong();
           stage.querySelector(".optgrid")?.classList.add("shake");
@@ -712,7 +722,7 @@ function sentenceGame(s, order, doneCb) {
 async function recap(s) {
   setSeg("seg-end");
   stage.innerHTML = `<div class="parade">${WORDS.map(a =>
-    `<div class="pitem" id="p-${a.en.replace(/\s/g, "_")}"><div class="emo">${a.emo}</div><div class="word">${a.en}</div></div>`).join("")}</div>`;
+    `<div class="pitem" id="p-${a.en.replace(/\s/g, "_")}">${pic(a)}<div class="word">${a.en}</div></div>`).join("")}</div>`;
   await speakLines([{ key: "he/recap", t: "בואי נזכור מה למדנו היום!", lang: "he", html: "מה למדנו היום? 🌈", pauseAfter: 300 }], s);
   for (const a of WORDS) {
     if (!alive(s)) return;
